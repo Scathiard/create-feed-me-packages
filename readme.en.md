@@ -110,3 +110,7 @@ Vanilla bows and crossbows, TaCZ (both official and unofficial port builds), and
 | **Effortless Building** | Optional | Consumes building blocks directly from the cache. |
 
 Your factory needs stock, and the packages need a way to reach you. Paper planes, robo-bees, phantoms, and allays still need their own infrastructure, addresses, and delivery conditions. The pendant won't build those for you or teleport materials out of storage. Without these optional mods, you can still use the cache and core features, and receive packages that meet the receipt rules through other means. Or maybe you'd like to consider becoming a courier yourself?
+
+## License
+
+No license is granted for project-owned code and assets in this version. All rights reserved. Third-party materials remain subject to their own licenses and notices.
