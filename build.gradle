@@ -469,7 +469,7 @@ def phantomProbeMetadata = tasks.register('phantomProbeMetadata') {
         target.parentFile.mkdirs()
         target.text = '''modLoader="javafml"
 loaderVersion="[4,)"
-license="All Rights Reserved"
+license="Unlicense"
 [[mods]]
 modId="fmp_phantom_probe"
 version="1"
@@ -525,7 +525,7 @@ def artifactProbeMetadata = tasks.register('artifactProbeMetadata') {
         target.parentFile.mkdirs()
         target.text = '''modLoader="javafml"
 loaderVersion="[4,)"
-license="All Rights Reserved"
+license="Unlicense"
 [[mods]]
 modId="fmp_isolated_probe"
 version="1"
@@ -667,7 +667,7 @@ tasks.named('jar', Jar).configure {
 }
 
 tasks.withType(Jar).configureEach {
-    from('PROJECT-NOTICE') { into 'META-INF' }
+    from('UNLICENSE') { into 'META-INF' }
     preserveFileTimestamps = false
     reproducibleFileOrder = true
 }
