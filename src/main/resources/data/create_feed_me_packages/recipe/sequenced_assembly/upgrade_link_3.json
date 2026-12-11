@@ -6,7 +6,7 @@
   "transitional_item": {
     "id": "create_feed_me_packages:incomplete_link_3"
   },
-  "loops": 1,
+  "loops": 2,
   "sequence": [
     {
       "type": "create:deploying",
@@ -16,6 +16,22 @@
         },
         {
           "item": "create:cogwheel"
+        }
+      ],
+      "results": [
+        {
+          "id": "create_feed_me_packages:incomplete_link_3"
+        }
+      ]
+    },
+    {
+      "type": "create:deploying",
+      "ingredients": [
+        {
+          "item": "create_feed_me_packages:incomplete_link_3"
+        },
+        {
+          "item": "create:item_vault"
         }
       ],
       "results": [

@@ -1,12 +1,12 @@
 {
   "type": "create:sequenced_assembly",
   "ingredient": {
-    "item": "create_feed_me_packages:link_frame_2"
+    "item": "create:sturdy_sheet"
   },
   "transitional_item": {
     "id": "create_feed_me_packages:incomplete_expansion_frame"
   },
-  "loops": 5,
+  "loops": 2,
   "sequence": [
     {
       "type": "create:deploying",
@@ -32,38 +32,6 @@
         },
         {
           "item": "create:item_vault"
-        }
-      ],
-      "results": [
-        {
-          "id": "create_feed_me_packages:incomplete_expansion_frame"
-        }
-      ]
-    },
-    {
-      "type": "create:pressing",
-      "ingredients": [
-        {
-          "item": "create_feed_me_packages:incomplete_expansion_frame"
-        }
-      ],
-      "results": [
-        {
-          "id": "create_feed_me_packages:incomplete_expansion_frame"
-        }
-      ]
-    },
-    {
-      "type": "create:deploying",
-      "ingredients": [
-        {
-          "item": "create_feed_me_packages:incomplete_expansion_frame"
-        },
-        {
-          "type": "neoforge:components",
-          "items": "create_feed_me_packages:supply_chain_pendant",
-          "components": {},
-          "strict": true
         }
       ],
       "results": [
@@ -108,7 +76,7 @@
       "chance": 4.0
     },
     {
-      "id": "minecraft:iron_nugget",
+      "id": "create:powdered_obsidian",
       "chance": 1.0
     }
   ]

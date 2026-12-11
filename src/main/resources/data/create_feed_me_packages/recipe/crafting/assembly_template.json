@@ -2,19 +2,19 @@
   "type": "minecraft:crafting_shaped",
   "category": "misc",
   "pattern": [
-    " P ",
-    "IRI",
-    " P "
+    "APA",
+    "PBP",
+    "APA"
   ],
   "key": {
+    "A": {
+      "item": "create:andesite_alloy"
+    },
     "P": {
       "item": "minecraft:paper"
     },
-    "I": {
-      "item": "minecraft:iron_nugget"
-    },
-    "R": {
-      "item": "minecraft:redstone"
+    "B": {
+      "item": "minecraft:lapis_lazuli"
     }
   },
   "result": {

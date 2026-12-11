@@ -6,7 +6,7 @@
   "transitional_item": {
     "id": "create_feed_me_packages:incomplete_link_5"
   },
-  "loops": 1,
+  "loops": 4,
   "sequence": [
     {
       "type": "create:filling",
@@ -16,7 +16,7 @@
         },
         {
           "type": "neoforge:single",
-          "amount": 250,
+          "amount": 1000,
           "fluid": "minecraft:lava"
         }
       ],
@@ -40,13 +40,15 @@
       ]
     },
     {
-      "type": "create:deploying",
+      "type": "create:filling",
       "ingredients": [
         {
           "item": "create_feed_me_packages:incomplete_link_5"
         },
         {
-          "item": "create:precision_mechanism"
+          "type": "neoforge:single",
+          "amount": 1000,
+          "fluid": "minecraft:water"
         }
       ],
       "results": [
@@ -56,15 +58,27 @@
       ]
     },
     {
-      "type": "create:filling",
+      "type": "create:cutting",
+      "ingredients": [
+        {
+          "item": "create_feed_me_packages:incomplete_link_5"
+        }
+      ],
+      "results": [
+        {
+          "id": "create_feed_me_packages:incomplete_link_5"
+        }
+      ],
+      "processing_time": 80
+    },
+    {
+      "type": "create:deploying",
       "ingredients": [
         {
           "item": "create_feed_me_packages:incomplete_link_5"
         },
         {
-          "type": "neoforge:single",
-          "amount": 250,
-          "fluid": "minecraft:water"
+          "item": "create:item_vault"
         }
       ],
       "results": [

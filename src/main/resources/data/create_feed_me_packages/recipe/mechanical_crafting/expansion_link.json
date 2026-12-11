@@ -3,9 +3,9 @@
   "category": "misc",
   "pattern": [
     "  N  ",
-    " FPF ",
-    "BRDWB",
-    " FSF ",
+    " FHF ",
+    "PKDLP",
+    " FHF ",
     "  V  "
   ],
   "key": {
@@ -15,23 +15,20 @@
     "F": {
       "item": "create_feed_me_packages:expansion_frame"
     },
-    "P": {
-      "item": "create:package_frogport"
+    "H": {
+      "item": "minecraft:shulker_shell"
     },
-    "B": {
+    "P": {
       "item": "create:brass_block"
     },
-    "R": {
+    "K": {
       "item": "create:packager"
     },
     "D": {
       "item": "minecraft:dragon_head"
     },
-    "W": {
+    "L": {
       "item": "create:stock_link"
-    },
-    "S": {
-      "item": "minecraft:nether_star"
     },
     "V": {
       "item": "create:item_vault"

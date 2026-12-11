@@ -2,16 +2,22 @@
   "type": "minecraft:crafting_shaped",
   "category": "misc",
   "pattern": [
-    " B ",
-    "BTB",
-    " B "
+    "BEB",
+    "CFC",
+    "BEB"
   ],
   "key": {
     "B": {
       "item": "create:brass_sheet"
     },
-    "T": {
+    "E": {
       "item": "create:electron_tube"
+    },
+    "C": {
+      "item": "minecraft:chain"
+    },
+    "F": {
+      "item": "create_feed_me_packages:link_frame_2"
     }
   },
   "result": {

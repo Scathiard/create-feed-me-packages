@@ -22,18 +22,20 @@
       ]
     },
     {
-      "type": "create:cutting",
+      "type": "create:deploying",
       "ingredients": [
         {
           "item": "create_feed_me_packages:incomplete_link_2"
+        },
+        {
+          "item": "create:item_vault"
         }
       ],
       "results": [
         {
           "id": "create_feed_me_packages:incomplete_link_2"
         }
-      ],
-      "processing_time": 80
+      ]
     },
     {
       "type": "create:pressing",

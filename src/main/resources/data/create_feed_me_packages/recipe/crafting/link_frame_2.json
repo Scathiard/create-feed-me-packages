@@ -2,13 +2,16 @@
   "type": "minecraft:crafting_shaped",
   "category": "misc",
   "pattern": [
-    " I ",
-    "IAI",
-    " I "
+    "ICI",
+    "CAC",
+    "ICI"
   ],
   "key": {
     "I": {
       "item": "create:iron_sheet"
+    },
+    "C": {
+      "item": "minecraft:chain"
     },
     "A": {
       "item": "create:andesite_alloy"

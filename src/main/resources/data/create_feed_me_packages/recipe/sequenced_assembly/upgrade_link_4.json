@@ -6,24 +6,8 @@
   "transitional_item": {
     "id": "create_feed_me_packages:incomplete_link_4"
   },
-  "loops": 1,
+  "loops": 3,
   "sequence": [
-    {
-      "type": "create:deploying",
-      "ingredients": [
-        {
-          "item": "create_feed_me_packages:incomplete_link_4"
-        },
-        {
-          "item": "create:precision_mechanism"
-        }
-      ],
-      "results": [
-        {
-          "id": "create_feed_me_packages:incomplete_link_4"
-        }
-      ]
-    },
     {
       "type": "create:cutting",
       "ingredients": [
@@ -37,6 +21,38 @@
         }
       ],
       "processing_time": 80
+    },
+    {
+      "type": "create:deploying",
+      "ingredients": [
+        {
+          "item": "create_feed_me_packages:incomplete_link_4"
+        },
+        {
+          "item": "create:item_vault"
+        }
+      ],
+      "results": [
+        {
+          "id": "create_feed_me_packages:incomplete_link_4"
+        }
+      ]
+    },
+    {
+      "type": "create:deploying",
+      "ingredients": [
+        {
+          "item": "create_feed_me_packages:incomplete_link_4"
+        },
+        {
+          "item": "create:brass_sheet"
+        }
+      ],
+      "results": [
+        {
+          "id": "create_feed_me_packages:incomplete_link_4"
+        }
+      ]
     },
     {
       "type": "create:deploying",

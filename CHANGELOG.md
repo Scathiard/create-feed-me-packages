@@ -8,6 +8,28 @@ gameplay milestone.
 本文件记录本项目的所有重要变更。格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，
 版本号沿用 `MAJOR.MINOR.PATCH`，其中 `MINOR` 对应一次玩法里程碑。
 
+## [0.3.2] - 2026-12-12
+
+### English
+
+#### Changed
+
+- Reworked the recipe tree for the Supply Chain Pendant, Upgrade Links, and the Dragon Head Expansion Link, and resolved the recipe conflict between Upgrade Link Frame 1 and Create's Propeller.
+
+#### Other
+
+- Project-owned code and assets are now released into the public domain under The Unlicense; third-party assets (such as reused Create textures) remain under their respective licenses.
+
+### 中文
+
+#### 调整
+
+- 重做了供应链坠、各级扩容链节与龙首扩容的配方树，并修复了 1 号链节框架与机械动力扇叶的配方冲突。
+
+#### 其他
+
+- 项目自有代码与资源现以 The Unlicense 发布至公有领域；复用的 Create 等第三方素材仍保留各自原许可。
+
 ## [0.3.1] - 2026-11-20
 
 ### English

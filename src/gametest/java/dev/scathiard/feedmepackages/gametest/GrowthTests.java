@@ -238,31 +238,27 @@ public final class GrowthTests {
     }
 
     @GameTest(template = "empty")
-    public static void expansionSequenceOnlyConsumesFreshPendants(GameTestHelper h) {
-        var recipes = h.getLevel().getServer().getRecipeManager();
-        var recipe = (SequencedAssemblyRecipe)recipes.byKey(ResourceLocation.fromNamespaceAndPath(
-                FeedMePackages.MOD_ID, "sequenced_assembly/expansion_frame")).orElseThrow().value();
-        h.assertTrue(recipe.getLoops() == 5 && recipe.getSequence().size() == 6, "Expansion sequence cost");
-        boolean frame=false, nugget=false;
-        for (int attempt=0;attempt<80 && !(frame && nugget);attempt++) {
-            ItemStack part=FmpRegistries.LINK_FRAMES.getFirst().toStack();
-            for(int step=0;step<30;step++) {
-                part=nativeStep(h,part,recipe.getSequence().get(step%6).getRecipe());
-                if(step<29) h.assertTrue(part.is(FmpRegistries.INCOMPLETE_EXPANSION.get())
-                        && part.get(AllDataComponents.SEQUENCED_ASSEMBLY).step()==step+1,"Expansion ended before step 30");
+    public static void expansionFrameCompletesEightStepsWithoutUsingPendants(GameTestHelper h) {
+        var id = ResourceLocation.fromNamespaceAndPath(FeedMePackages.MOD_ID, "sequenced_assembly/expansion_frame");
+        var recipe = (SequencedAssemblyRecipe) h.getLevel().getRecipeManager().byKey(id).orElseThrow().value();
+        h.assertTrue(recipe.getLoops() == 2 && recipe.getSequence().size() == 4, "Expected two four-step passes");
+        boolean frame = false, scrap = false;
+        for (int attempt = 0; attempt < 80 && !(frame && scrap); attempt++) {
+            var part = com.simibubi.create.AllItems.STURDY_SHEET.asStack();
+            for (int step = 0; step < 8; step++) {
+                part = nativeStep(h, part, recipe.getSequence().get(step % 4).getRecipe());
+                if (step < 7) h.assertTrue(part.is(FmpRegistries.INCOMPLETE_EXPANSION.get())
+                        && part.get(AllDataComponents.SEQUENCED_ASSEMBLY).step() == step + 1, "Expansion skipped step " + (step + 1));
             }
-            frame|=part.is(FmpRegistries.EXPANSION_FRAME.get()); nugget|=part.is(Items.IRON_NUGGET);
+            frame |= part.is(FmpRegistries.EXPANSION_FRAME.get());
+            scrap |= part.is(com.simibubi.create.AllItems.POWDERED_OBSIDIAN.get());
         }
-        h.assertTrue(frame && nugget,"Native 30-step assembly did not produce both outcomes");
-        var ingredient = recipe.getSequence().get(3).getRecipe().getIngredients().get(1);
-        var used = FmpRegistries.PENDANT.toStack();
-        h.assertTrue(ingredient.test(used), "Blank pendant rejected");
-        used.set(FmpRegistries.IDENTITY.get(), UUID.randomUUID());
-        h.assertTrue(!ingredient.test(used), "Used pendant could be consumed");
-        var crafting = recipes.byKey(ResourceLocation.fromNamespaceAndPath(FeedMePackages.MOD_ID,
-                "mechanical_crafting/expansion_link")).orElseThrow().value();
-        h.assertTrue(crafting.getIngredients().size()==25 && crafting.getIngredients().get(12).test(new ItemStack(Items.DRAGON_HEAD)),
-                "Expansion link is missing the central dragon head");
+        h.assertTrue(frame && scrap, "Native eight-step assembly did not produce the frame and powdered obsidian");
+        var fresh = FmpRegistries.PENDANT.toStack();
+        var owned = fresh.copy();
+        owned.set(FmpRegistries.IDENTITY.get(), UUID.randomUUID());
+        for (var step : recipe.getSequence()) for (var ingredient : step.getRecipe().getIngredients())
+            h.assertTrue(!ingredient.test(fresh) && !ingredient.test(owned), "Expansion frame still consumes a pendant");
         h.succeed();
     }
 
@@ -503,16 +499,18 @@ public final class GrowthTests {
         for (int target : new int[] {2, 3, 4, 5}) {
             var output = FmpRegistries.upgradeLink(target);
             var id = ResourceLocation.fromNamespaceAndPath(FeedMePackages.MOD_ID, "sequenced_assembly/upgrade_link_" + target);
-            var sequence = (SequencedAssemblyRecipe)manager.byKey(id).orElseThrow().value(); helper.assertTrue(sequence.getLoops() == 1, "Growth cost was replaced with repeated sequence loops");
+            var sequence = (SequencedAssemblyRecipe)manager.byKey(id).orElseThrow().value();
+            helper.assertTrue(sequence.getLoops() == target - 1, "Unexpected sequence loop count for level " + target);
+            int totalSteps = sequence.getSequence().size() * sequence.getLoops();
             boolean success = false, scrap = false;
             for (int attempt = 0; attempt < 80; attempt++) {
                 ItemStack part = FmpRegistries.LINK_FRAMES.get(target - 2).toStack(); level.random.setSeed(attempt * 7919L + target);
-                for (int step = 0; step < sequence.getSequence().size(); step++) {
-                    part = nativeStep(helper, part, sequence.getSequence().get(step).getRecipe());
-                    if (step < sequence.getSequence().size() - 1)
+                for (int step = 0; step < totalSteps; step++) {
+                    part = nativeStep(helper, part, sequence.getSequence().get(step % sequence.getSequence().size()).getRecipe());
+                    if (step < totalSteps - 1)
                         helper.assertTrue(part.has(AllDataComponents.SEQUENCED_ASSEMBLY) && part.get(AllDataComponents.SEQUENCED_ASSEMBLY).step() == step + 1, "Create did not advance its actual transitional component");
                 }
-                success |= part.is(output.get()); scrap |= !part.is(output.get());
+                success |= part.is(output.get()); scrap |= ItemStack.matches(part, sequence.resultPool.getLast().getStack());
                 helper.assertTrue(!part.has(FmpRegistries.IDENTITY.get()) && !part.has(FmpRegistries.OWNER.get()), "Probabilistic intermediate gained cache authority");
             }
             helper.assertTrue(success && scrap, "Create sequence did not exercise both configured success and scrap");

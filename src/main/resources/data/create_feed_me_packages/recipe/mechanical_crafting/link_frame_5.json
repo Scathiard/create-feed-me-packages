@@ -3,9 +3,9 @@
   "category": "misc",
   "pattern": [
     "  S  ",
-    " SNP ",
-    "SF FS",
-    " PNS ",
+    " SNS ",
+    "SNFNS",
+    " SPS ",
     "  S  "
   ],
   "key": {
