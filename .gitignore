@@ -78,3 +78,8 @@ worktrees/
 work/tmp/
 # Locally pinned optional compatibility artifacts; source URLs and hashes stay alongside.
 dependencies/optional/
+dependencies/legacy-inputs/
+# Local archives, raw art sources, and local whiteboards (not for public repo)
+archive/
+art/
+工作流Flowchart.excalidraw

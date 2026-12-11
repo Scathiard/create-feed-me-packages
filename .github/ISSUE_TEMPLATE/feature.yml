@@ -1,0 +1,20 @@
+name: Feature or Compat Request / 新功能与联动建议
+description: Suggest a gameplay improvement, QoL change, or third-party mod integration / 提出新功能、体验优化或第三方模组联动建议
+title: "feat: "
+labels:
+  - enhancement
+body:
+  - type: textarea
+    id: summary
+    attributes:
+      label: Problem or Idea / 想解决什么痛点或期望效果
+      placeholder: Describe what feels awkward today or what capability you'd like to see. / 用一两句话说明当前痛点或期望增加的能力。
+    validations:
+      required: true
+  - type: textarea
+    id: details
+    attributes:
+      label: Details, UI/UX Notes, or Target Mod / 补充思路、交互期望或联动模组版本（可选）
+      placeholder: If requesting mod compatibility, please include the mod name, 1.21.1 NeoForge link/version, and expected interaction boundary. / 若为模组联动建议，请附目标模组名称、1.21.1 NeoForge 版本及期望交互方式（没有可留空）。
+    validations:
+      required: false

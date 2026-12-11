@@ -10,4 +10,4 @@ Mode changes take 0.30 seconds. The B nozzle travels 18.7u; its tip mesh is stor
 
 The supplied 128x128 front atlas is copied unmodified. The rear body references create:item/extendo_grip; the cog references minecraft:block/stripped_dark_oak_log. Fluid parts reference Create's native glass_fluid_pipe, fluid_tank, fluid_tank_window_single, spout_nozzle and spout textures. Preview cargo/fluid are not baked into runtime geometry.
 
-Create assets are All Rights Reserved, separate from Create code's MIT license. Copyright (c) The Create Team / The Creators of Create. See CREATE-ASSET-LICENSE.md beside this notice. Minecraft asset rights remain with Mojang/Microsoft. Source export credits do not override these rights; the project's MIT license does not relicense third-party assets.
+Create assets are All Rights Reserved, separate from Create code's MIT license. Copyright (c) The Create Team / The Creators of Create. See CREATE-ASSET-LICENSE.md beside this notice. Minecraft asset rights remain with Mojang/Microsoft. Source export credits do not override these rights; the project's Unlicense does not apply to third-party assets.

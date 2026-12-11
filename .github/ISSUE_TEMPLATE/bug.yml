@@ -1,0 +1,47 @@
+name: Bug Report / 缺陷反馈
+description: Report a crash, item/fluid loss, visual glitch, or mod compatibility bug / 反馈崩溃、物资异常、显示错误或模组兼容故障
+title: "fix: "
+labels:
+  - bug
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Please avoid sharing private credentials, personal file paths, or unrelated modpack secrets.
+        请勿粘贴个人敏感信息或含隐私路径的完整环境配置；如涉及与其他模组冲突，请顺手写明对应模组版本。
+  - type: input
+    id: versions
+    attributes:
+      label: Mod & Loader Versions / 模组与加载器版本
+      description: Minecraft, NeoForge, Create, Curios, Create: Feed Me Packages, and any related mod versions.
+      placeholder: "e.g. MC 1.21.1, NeoForge 21.1.249, Create 6.0.10-280, Curios 9.5.1, FMP 0.3.1, ..."
+    validations:
+      required: true
+  - type: dropdown
+    id: environment
+    attributes:
+      label: Environment / 运行环境
+      options:
+        - Singleplayer (Integrated Server) / 单人游戏
+        - Dedicated Server (Multiplayer) / 独立服务端联机
+        - Both / 两者均可复现
+    validations:
+      required: true
+  - type: textarea
+    id: repro
+    attributes:
+      label: What happened & How to reproduce / 异常现象与复现步骤
+      placeholder: |
+        1. Expected behavior / 预期表现：
+        2. Actual behavior / 实际现象：
+        3. Steps to reproduce / 复现步骤：
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Crash Report or Log Snippet / 崩溃报告或日志片段（可选）
+      placeholder: Paste relevant error stack traces or upload a link (e.g. mclo.gs). / 贴出关键报错堆栈或日志链接（可留空）。
+      render: text
+    validations:
+      required: false

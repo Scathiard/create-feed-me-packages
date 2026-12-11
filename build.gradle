@@ -8,11 +8,10 @@ group = mod_group_id
 version = mod_version
 
 // main 约定：构建目录＝Gradle 默认 <repo>/build/（用户 2026-10-02 裁定；见 发布自动化规范）。
-// referenceRoot/referenceOutput 仍用于 P1 锁定只读输入（reference-build-safe/，项目内活目录）。
-def referenceRoot = file('reference-build-safe')
-def referenceOutput = new File(referenceRoot, 'v0.3.0-converged')
+// 历史锁定只读输入已于 2026-11-26 从 reference-build-safe/ 迁入 dependencies/legacy-inputs/。
+def referenceOutput = file('dependencies/legacy-inputs/converged')
 // （不覆盖 layout.buildDirectory：主线用 Gradle 默认 build/）
-def dependencyInput = new File(referenceRoot, 'v0.3.0-astra')
+def dependencyInput = file('dependencies/legacy-inputs/astra')
 def optionalInput = file('dependencies/optional')
 // Repackaged's required library already embeds Compat Manager.
 if (project.hasProperty('withRepackaged') && !project.hasProperty('withDeployer')) project.ext.set('withDeployer', true)
