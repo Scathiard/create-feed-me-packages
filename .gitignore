@@ -83,3 +83,6 @@ dependencies/legacy-inputs/
 archive/
 art/
 工作流Flowchart.excalidraw
+# Local secrets (never commit tokens)
+.env
+.env.*

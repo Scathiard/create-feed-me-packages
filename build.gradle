@@ -583,6 +583,15 @@ if (project.hasProperty('fmpArtifactProbe')) {
 
 tasks.named('test', Test).configure {
     useJUnitPlatform()
+    // Keep DocsHygieneTest reactive when docs or root bilingual files change (safe on public-only checkouts without docs/ or AGENTS.md).
+    inputs.files(fileTree('docs') { exclude '.git/**' })
+        .withPropertyName('docsHygieneTree')
+        .withPathSensitivity(PathSensitivity.RELATIVE)
+        .optional()
+    inputs.files('AGENTS.md', 'README.md', 'readme.en.md', 'CHANGELOG.md', 'UNLICENSE')
+        .withPropertyName('docsHygieneRootFiles')
+        .withPathSensitivity(PathSensitivity.RELATIVE)
+        .optional()
 }
 
 tasks.named('processGameTestResources', ProcessResources).configure {
