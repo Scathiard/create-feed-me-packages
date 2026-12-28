@@ -3,6 +3,8 @@ package dev.scathiard.feedmepackages.gametest;
 import com.simibubi.create.content.logistics.box.PackageItem;
 import com.simibubi.create.content.logistics.box.PackageEntity;
 import dev.scathiard.feedmepackages.FeedMePackages;
+import dev.scathiard.feedmepackages.mixin.OptionalMixins;
+import dev.scathiard.feedmepackages.network.CompatibilityStatus;
 import dev.scathiard.feedmepackages.logistics.ReceiveService;
 import dev.scathiard.feedmepackages.logistics.ReturnService;
 import dev.scathiard.feedmepackages.logistics.SupplyService;
@@ -36,7 +38,7 @@ public final class PhantomCompatibilityTests {
     @GameTestGenerator
     public static Collection<TestFunction> installedPhantom() {
         if (!ModList.get().isLoaded("createphantom")) return List.of();
-        return List.of(test("address", PhantomCompatibilityTests::address),
+        var tests = List.of(test("address", PhantomCompatibilityTests::address),
                 test("full_and_residual", PhantomCompatibilityTests::fullAndResidual),
                 test("unworn", PhantomCompatibilityTests::unworn),
                 test("ordinary_parcel", PhantomCompatibilityTests::ordinaryParcel),
@@ -45,6 +47,8 @@ public final class PhantomCompatibilityTests {
                 test("return_cached_carrier", h -> returnNativePort(h, true)),
                 test("return_full_port", PhantomCompatibilityTests::returnFullPort),
                 test("network_flight", PhantomCompatibilityTests::networkFlight));
+        FeedMePackages.LOGGER.info("FMP_PHANTOM_TESTS SELECTED count={}", tests.size());
+        return tests;
     }
 
     private static TestFunction test(String name, Consumer<GameTestHelper> body) {
@@ -58,12 +62,36 @@ public final class PhantomCompatibilityTests {
     }
 
     private static Object find(ServerLevel level, ItemStack box) {
+        if (OptionalMixins.phantom104()) {
+            Object target = invoke("com.yision.phantom.logistics.courier.AirCourierDispatchService", "resolvePackageTarget",
+                    new Class<?>[]{ServerLevel.class, ItemStack.class, Vec3.class, net.minecraft.resources.ResourceKey.class,
+                            net.minecraft.core.BlockPos.class}, level, box, Vec3.ZERO, null, null);
+            if (target == null) return null;
+            try {
+                var id = (UUID) target.getClass().getMethod("playerId").invoke(target);
+                return level.getServer().getPlayerList().getPlayer(id);
+            } catch (ReflectiveOperationException error) {
+                throw new IllegalStateException("Phantom player address resolved to a non-player target", error);
+            }
+        }
         return invoke(HELPER, "findTargetPlayer", new Class<?>[]{ServerLevel.class, ItemStack.class}, level, box);
     }
 
     private static void handoff(GameTestHelper h, ServerPlayer player, ItemStack box) {
-        h.assertTrue(Boolean.TRUE.equals(invoke(HELPER, "deliverPackageOnly",
-                new Class<?>[]{ServerPlayer.class, ItemStack.class}, player, box)), "Native handoff rejected package");
+        Object accepted;
+        if (OptionalMixins.phantom104()) {
+            try {
+                var give = Class.forName("com.yision.phantom.logistics.courier.AirCourierDeliveryService")
+                        .getDeclaredMethod("givePackage", ServerPlayer.class, ItemStack.class);
+                give.setAccessible(true);
+                accepted = give.invoke(null, player, box);
+            } catch (ReflectiveOperationException error) {
+                throw new IllegalStateException("Native Phantom package handoff failed", error);
+            }
+        } else {
+            accepted = invoke(HELPER, "deliverPackageOnly", new Class<?>[]{ServerPlayer.class, ItemStack.class}, player, box);
+        }
+        h.assertTrue(Boolean.TRUE.equals(accepted), "Native handoff rejected package");
         // Phantom copies its argument. Its caller relinquishes the source after this successful handoff.
         box.setCount(0);
     }
@@ -94,6 +122,10 @@ public final class PhantomCompatibilityTests {
     }
 
     private static void address(GameTestHelper h) {
+        var status = CompatibilityStatus.phantom();
+        FeedMePackages.LOGGER.info("FMP_PHANTOM_STATUS version={} phantom={}",
+                ModList.get().getModContainerById("createphantom").orElseThrow().getModInfo().getVersion(), status);
+        h.assertTrue(status == CompatibilityStatus.State.READY, "Phantom adapter unavailable: " + status);
         var f = ReceiveTests.setup(h, 0); register(h, f.player());
         try {
             var box = f.box(64);

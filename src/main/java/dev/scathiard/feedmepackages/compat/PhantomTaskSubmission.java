@@ -4,11 +4,11 @@ import dev.scathiard.feedmepackages.FeedMePackages;
 import java.lang.reflect.Field;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
-import java.util.List;
+import java.util.Collection;
+import java.util.function.BooleanSupplier;
 import net.minecraft.server.MinecraftServer;
 
-/** Create Phantom 1.0.2 appends to its live task list before creating a visual entity.
- * The list is the admission receipt; a later visual/HUD exception cannot refund a live flight. */
+/** Both the legacy list and 1.0.4 map values are live views. Only the very same task proves admission. */
 public final class PhantomTaskSubmission {
     private PhantomTaskSubmission() {}
     private record Api(Field data, Method tasks, Method add, Method hud) {}
@@ -27,15 +27,18 @@ public final class PhantomTaskSubmission {
         }
         Object data = api.data.get(null);
         // The native server-start handler initializes this. Never initialize/replace its store ourselves.
-        if (data == null || !(api.tasks.invoke(data) instanceof List<?> live)) return null;
+        if (data == null || !(api.tasks.invoke(data) instanceof Collection<?> live)) return null;
         return new Prepared(server, task, live, api.add, api.hud);
     }
 
-    public record Prepared(MinecraftServer server, Object task, List<?> live, Method add, Method hud) {
+    public record Prepared(MinecraftServer server, Object task, Collection<?> live, Method add, Method hud) {
         public boolean submit() {
             if (!server.isSameThread()) throw new IllegalStateException("Phantom dispatch off server thread");
             if (containsIdentity()) return true;
-            try { add.invoke(null, server, task); }
+            try {
+                Object accepted = add.invoke(null, server, task);
+                if (Boolean.FALSE.equals(accepted) && !containsIdentity()) return false;
+            }
             catch (ReflectiveOperationException | RuntimeException | LinkageError failure) {
                 rethrowFatal(failure);
                 if (!containsIdentity()) {
@@ -55,6 +58,34 @@ public final class PhantomTaskSubmission {
         private boolean containsIdentity() {
             for (Object registered : live) if (registered == task) return true;
             return false;
+        }
+    }
+
+    /** Keep the native belt call (including any other mods' hooks) and its already locked port references. */
+    public static boolean submitBelt(MinecraftServer server, Object task, BooleanSupplier nativeAdd) {
+        Prepared prepared;
+        try {
+            prepared = prepare(server, task);
+        } catch (ReflectiveOperationException | RuntimeException | LinkageError error) {
+            FeedMePackages.LOGGER.warn("Phantom belt admission check failed, retaining carrier", error);
+            return false;
+        }
+        if (prepared == null) return false;
+        try {
+            return nativeAdd.getAsBoolean() || prepared.containsIdentity();
+        } catch (RuntimeException | LinkageError failure) {
+            rethrowFatal(failure);
+            boolean admitted = prepared.containsIdentity();
+            FeedMePackages.LOGGER.warn("Phantom belt addTask failed, native task present={}", admitted, failure);
+            return admitted;
+        }
+    }
+
+    public static void notifyBeltHud(Runnable notify) {
+        try { notify.run(); }
+        catch (RuntimeException | LinkageError failure) {
+            rethrowFatal(failure);
+            FeedMePackages.LOGGER.warn("Phantom belt HUD failed after admission, keeping the flight", failure);
         }
     }
 

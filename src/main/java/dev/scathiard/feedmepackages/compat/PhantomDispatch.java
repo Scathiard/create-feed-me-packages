@@ -1,6 +1,10 @@
 package dev.scathiard.feedmepackages.compat;
 
 import dev.scathiard.feedmepackages.FeedMePackages;
+import dev.scathiard.feedmepackages.compat.maid.phantom.PhantomMaidCompat;
+import dev.scathiard.feedmepackages.compat.maid.phantom.v102.MaidPhantomTasks;
+import dev.scathiard.feedmepackages.compat.maid.phantom.v104.Phantom104Flight;
+import dev.scathiard.feedmepackages.mixin.OptionalMixins;
 import net.minecraft.core.BlockPos;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.MinecraftServer;
@@ -13,7 +17,7 @@ import net.neoforged.fml.ModList;
 import java.lang.reflect.*;
 import java.util.UUID;
 
-/** Native Create Phantom 1.0.2 tasks. No fake player, entity clone, alternate routing or replacement carrier. */
+/** Native Create Phantom tasks. No fake player, entity clone, alternate routing or replacement carrier. */
 public final class PhantomDispatch {
     private PhantomDispatch() {}
     private record Api(Class<?> port, Class<?> player, Method resolve, Method accepts, Method dimension,
@@ -35,7 +39,10 @@ public final class PhantomDispatch {
                 var manager = Class.forName(root + "AirCourierTaskManager");
                 var profile = Class.forName(root + "flight.AirCourierFlightProfile");
                 var resolve = service.getMethod("resolvePackageTarget", ServerLevel.class, ItemStack.class, Vec3.class, ResourceKey.class, BlockPos.class);
-                var accepts = service.getMethod("canReceivePackageTarget", ServerLevel.class, target, ItemStack.class);
+                boolean v104 = OptionalMixins.phantom104();
+                if (v104 && !OptionalMixins.phantom104DispatchCompatible())
+                    throw new NoSuchMethodException("Incomplete Phantom boolean admission API");
+                var accepts = v104 ? null : service.getMethod("canReceivePackageTarget", ServerLevel.class, target, ItemStack.class);
                 var airport = task.getMethod("forPackageToAirport", UUID.class, ItemStack.class, ServerLevel.class, ResourceKey.class, BlockPos.class,
                         Vec3.class, Vec3.class, Vec3.class, ResourceKey.class, BlockPos.class, UUID.class, UUID.class, UUID.class);
                 var toPlayer = task.getMethod("forPackageToPlayer", UUID.class, ItemStack.class, ServerLevel.class, UUID.class, ResourceKey.class,
@@ -46,8 +53,8 @@ public final class PhantomDispatch {
                 var playerCtor = player.getDeclaredConstructor(UUID.class, ResourceKey.class);
                 // The native target is a package-private record in another package: its constructor needs opening.
                 playerCtor.setAccessible(true);
-                if (resolve.getReturnType() != target || accepts.getReturnType() != boolean.class || airport.getReturnType() != task
-                        || toPlayer.getReturnType() != task || add.getReturnType() != void.class
+                if (resolve.getReturnType() != target || (!v104 && accepts.getReturnType() != boolean.class) || airport.getReturnType() != task
+                        || toPlayer.getReturnType() != task || add.getReturnType() != (v104 ? boolean.class : void.class)
                         || playerCtor.getParameterCount() != 2)
                     throw new NoSuchMethodException("Phantom task contract changed");
                 double speed = (double) profile.getMethod("takeoffSpeed").invoke(profile.getField("DEFAULT").get(null));
@@ -71,17 +78,30 @@ public final class PhantomDispatch {
         try {
             Object target=api.resolve.invoke(null,level,box,bearer.position().add(0,0.01,0),null,null);
             LivingEntity recipient=maidRecipient(level.getServer(),box);
-            if(target==null && recipient!=null)target=maidTarget(recipient);
+            if (target == null && recipient != null && api.accepts != null) target = maidTarget(recipient);
             return target!=null && maidRouteReady(bearer,recipient,api.port.isInstance(target))
-                    && Boolean.TRUE.equals(api.accepts.invoke(null,level,target,box));
-        } catch(ReflectiveOperationException | RuntimeException | LinkageError unavailable) { return false; }
+                    && accepts(level, target, box, recipient);
+        } catch (ReflectiveOperationException | RuntimeException | LinkageError unavailable) {
+            FeedMePackages.LOGGER.warn("Phantom route check failed", unavailable);
+            return false;
+        }
+    }
+
+    private static boolean accepts(ServerLevel level, Object target, ItemStack box, LivingEntity maid)
+            throws ReflectiveOperationException {
+        if (api.accepts != null) return Boolean.TRUE.equals(api.accepts.invoke(null, level, target, box));
+        // 1.0.4 validates ordinary players and ports in resolvePackageTarget. Reserved mail cannot fall back to a port.
+        if (!Phantom104Flight.reserved(box)) return true;
+        return maid != null && api.player.isInstance(target) && maid.getUUID().equals(api.playerId.invoke(target))
+                && Phantom104Flight.canTarget(level, maid);
     }
     private static boolean maidRouteReady(LivingEntity bearer, LivingEntity recipient, boolean port) {
         boolean source=dev.scathiard.feedmepackages.compat.maid.MaidCompatibility.isMaid(bearer);
         if(!source && recipient==null)return true;
         if(!dev.scathiard.feedmepackages.compat.maid.MaidCompatibility.enabled()
                 || !dev.scathiard.feedmepackages.compat.maid.phantom.PhantomMaidCompat.flightReady())return false;
-        if(recipient!=null && !dev.scathiard.feedmepackages.mixin.OptionalMixins.phantom102Compatible())return false;
+        if (PhantomMaidCompat.modern104()) return PhantomMaidCompat.ready();
+        if (recipient != null && !OptionalMixins.phantom102Compatible()) return false;
         // Load/inspect the return queue only for a route which actually needs it.
         return !source || !port || dev.scathiard.feedmepackages.compat.maid.phantom.PhantomMaidCompat.portReady();
     }
@@ -113,15 +133,11 @@ public final class PhantomDispatch {
         try {
             var origin = bearer.position().add(0, 0.01, 0);
             Object target = api.resolve.invoke(null, level, box, origin, null, null);
-            // The native resolver only knows players and ports, so a package addressed to one of our maids
-            // resolves to nothing. We build the native player target for her instead, and the native
-            // acceptance check below decides - our settlement bridge is what answers it for a maid.
-            // Ask for her first: with the native launch bridge in place the resolver now answers for a maid too, so
-            // "the resolver returned null" is no longer a reliable signal that this package is addressed to her.
+            // Older versions can also construct a player-shaped target here. 1.0.4 must pass its launch gate.
             LivingEntity maid = maidRecipient(server, box);
-            if (target == null && maid != null) target = maidTarget(maid);
+            if (target == null && maid != null && api.accepts != null) target = maidTarget(maid);
             if (target == null || !maidRouteReady(bearer, maid, api.port.isInstance(target))
-                    || !Boolean.TRUE.equals(api.accepts.invoke(null, level, target, box)))
+                    || !accepts(level, target, box, maid))
                 return TransportDispatch.Result.known(false, "phantom");
             var look = bearer.getLookAngle();
             var direction = (Vec3) api.direction.invoke(null, new Vec3(look.x, 0, look.z));
@@ -157,6 +173,14 @@ public final class PhantomDispatch {
                 return TransportDispatch.Result.known(false, "phantom");
             }
             // Source stock is held by ReturnEscrow before this first externally visible handoff.
+            if (api.addTask.getReturnType() == boolean.class) {
+                var admission = PhantomTaskSubmission.prepare(server, task);
+                if (admission == null || !admission.submit()) {
+                    MaidPhantomTasks.forget(task);
+                    return TransportDispatch.Result.known(false, "phantom");
+                }
+                return TransportDispatch.Result.known(true, "phantom");
+            }
             entered = true;
             api.addTask.invoke(null, server, task);
             // A HUD notification is cosmetic: it must never be able to turn a live task into a failed dispatch.

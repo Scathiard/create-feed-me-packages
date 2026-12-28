@@ -6,6 +6,7 @@ import static dev.scathiard.feedmepackages.mixin.MixinBytecodeHelper.hasCodecCal
 import static dev.scathiard.feedmepackages.mixin.MixinBytecodeHelper.hasMethod;
 
 import com.mojang.logging.LogUtils;
+import dev.scathiard.feedmepackages.compat.maid.phantom.v104.Phantom104Shape;
 import java.io.IOException;
 import java.util.Arrays;
 import java.util.List;
@@ -19,7 +20,7 @@ import org.objectweb.asm.tree.MethodInsnNode;
  * Bytecode shape gates for optional logistics network and courier mods:
  * <ul>
  *   <li>Create: Biotech ({@code create_biotech})</li>
- *   <li>Create: Phantom 1.0.2 &amp; 1.0.3 ({@code createphantom})</li>
+ *   <li>Create: Phantom 1.0.2–1.0.4 ({@code createphantom})</li>
  *   <li>Create: Mobile Packages ({@code create_mobile_packages})</li>
  *   <li>Create: Package Couriers ({@code cmpackagecouriers})</li>
  *   <li>Create: Factory Logistics ({@code create_factory_logistics})</li>
@@ -196,9 +197,55 @@ public final class MixinTransportShapes {
         return biotechReady;
     }
 
+    // Select the boolean-admission generation once. Never fall back to 1.0.2 hooks on a partial match.
+    private static Phantom104Shape phantom104;
+    static boolean phantom104FlightReady, phantom104PortReady, phantom104BeltReady, phantom104ReceiveReady;
+
+    static synchronized Phantom104Shape phantom104() {
+        if (phantom104 != null) return phantom104;
+        try {
+            phantom104 = Phantom104Shape.inspect(MixinBytecodeHelper::getClassNode);
+        } catch (ClassNotFoundException | IOException unavailable) {
+            boolean detected = false;
+            try {
+                var task = getClassNode("com.yision.phantom.logistics.courier.AirCourierTask");
+                detected = hasMethod(task, "prepareForDispatch", "(Lnet/minecraft/server/MinecraftServer;)Z");
+            } catch (ClassNotFoundException | IOException missing) {
+                LogUtils.getLogger().debug("Phantom task bytecode unavailable", missing);
+            }
+            if (detected) LogUtils.getLogger().warn("FMP Phantom 1.0.4 hooks unavailable", unavailable);
+            phantom104 = new Phantom104Shape(detected, false, false, false, false, false);
+        }
+        phantom104ReceiveReady = phantom104.receive();
+        phantom104FlightReady = phantom104.flight();
+        phantom104PortReady = phantom104.port();
+        phantom104BeltReady = phantom104.belt();
+        if (phantom104.detected()) LogUtils.getLogger().info("FMP Phantom 1.0.4 interfaces: {}", phantom104);
+        return phantom104;
+    }
+
+    static boolean inspectPhantom104(String target, String mixin) {
+        var shape = phantom104();
+        if (!shape.detected()) return false;
+        String root = "com.yision.phantom.";
+        String courier = root + "logistics.courier.";
+        return switch (mixin.substring(mixin.lastIndexOf('.') + 1)) {
+            case "Phantom104ReceiveMixin" -> shape.receive() && target.equals(courier + "AirCourierDeliveryService");
+            case "Phantom104FlightMixin" -> shape.flight() && target.equals(courier + "AirCourierTask");
+            case "Phantom104LaunchMixin" -> shape.flight() && target.equals(courier + "AirCourierDispatchService");
+            case "Phantom104AddressMixin" -> shape.flight() && target.equals(root + "logistics.address.PhantomAddressRules");
+            case "Phantom104PortReturnMixin" -> shape.flight() && shape.port() && shape.belt()
+                    && target.equals(root + "block.phantomport.PhantomPortReturnQueue");
+            case "Phantom104BeltMixin" -> shape.flight() && shape.belt() && target.equals(courier + "AirCourierBeltHooks");
+            default -> false;
+        };
+    }
+
     static boolean isPhantom103Loaded() {
         try {
-            return hasMethod(getClassNode("com.yision.phantom.logistics.courier.AirCourierTask"), "prepareFlightTarget",
+            var task = getClassNode("com.yision.phantom.logistics.courier.AirCourierTask");
+            return hasMethod(task, "prepareForDispatch", "(Lnet/minecraft/server/MinecraftServer;)V")
+                    && hasMethod(task, "prepareFlightTarget",
                     "(Lnet/minecraft/server/MinecraftServer;)Lcom/yision/phantom/logistics/courier/AirCourierTask$FlightTarget;");
         } catch (ClassNotFoundException | IOException unavailable) { return false; }
     }

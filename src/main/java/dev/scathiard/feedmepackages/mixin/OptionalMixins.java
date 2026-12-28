@@ -122,6 +122,13 @@ public final class OptionalMixins implements IMixinConfigPlugin {
         return MixinTransportShapes.phantom102PortReturnCompatible();
     }
 
+    public static boolean phantom104() { return MixinTransportShapes.phantom104().detected(); }
+    public static boolean phantom104DispatchCompatible() { return MixinTransportShapes.phantom104().dispatch(); }
+    public static boolean phantom104ReceiveCompatible() { return MixinTransportShapes.phantom104ReceiveReady; }
+    public static boolean phantom104FlightCompatible() { return MixinTransportShapes.phantom104FlightReady; }
+    public static boolean phantom104PortCompatible() { return MixinTransportShapes.phantom104PortReady; }
+    public static boolean phantom104BeltCompatible() { return MixinTransportShapes.phantom104BeltReady; }
+
     public static boolean phantom103FlightCompatible() {
         return MixinTransportShapes.phantom103FlightCompatible();
     }
@@ -208,6 +215,10 @@ public final class OptionalMixins implements IMixinConfigPlugin {
             if (mixinClassName.endsWith("BiotechTaskLandingMixin")) return !MixinTransportShapes.biotechRouteLanding;
             return true;
         }
+        if (mixinClassName.contains(".Phantom104"))
+            return MixinTransportShapes.inspectPhantom104(targetClassName, mixinClassName);
+        // 1.0.4 owns the dispatch component and port references up to the native addTask call.
+        if (mixinClassName.contains(".Phantom10") && phantom104()) return false;
         if (mixinClassName.endsWith("Phantom100FlightMixin")) {
             return MixinTransportShapes.inspectPhantom100Flight(targetClassName);
         }

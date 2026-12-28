@@ -515,6 +515,14 @@
       "path": "dependencies/optional/createphantom/1.0.0/createphantom-1.0.0.jar",
       "sha256": "c09c4d6600e32b5096d3ef7f6b5a1b8d8195013949053cb9a01b1e71f21bcba9",
       "sha512": "78978c5b9bca9d79eeb37f15ac6565091946658d0d8a414fc003189b2f444d046cac9dc6d1df6280f20f5c53c0a64833bb3af7cf58f3ba40dff1b439eb9c8eed"
+    },
+    {
+      "transport": "phantom",
+      "version": "1.0.4",
+      "source": "User 1.21.1 test instance, read-only copy on 2026-12-28 (Create Phantom 1.0.4)",
+      "sha256": "6c2f0513709102a35aaad8399ae06fc7ccb595e2f204ce7d3764360df84f231d",
+      "sha512": "3847304f523ca6128278d88e4163e830990d7c28f203e6950b345aa5d59ba02dea701bea9ea4c08f573f8402467afc4ca915003b539250be7b6dcb109cd0359b",
+      "path": "dependencies/optional/createphantom/1.0.4/createphantom-1.0.4.jar"
     }
   ]
 }

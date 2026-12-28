@@ -281,7 +281,8 @@ public final class CompatibilityStatus {
         return classify(
                 ModList.get().isLoaded("createphantom"),
                 true,
-                PhantomDispatch.ready() && (!maid || PhantomMaidCompat.ready()));
+                PhantomDispatch.ready() && (!OptionalMixins.phantom104() || OptionalMixins.phantom104ReceiveCompatible())
+                        && (!maid || PhantomMaidCompat.ready()));
     }
 
     public static State biotech() {

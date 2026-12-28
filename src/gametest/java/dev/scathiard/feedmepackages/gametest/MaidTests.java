@@ -4,6 +4,9 @@ import com.simibubi.create.content.logistics.box.PackageItem;
 import dev.scathiard.feedmepackages.FeedMePackages;
 import dev.scathiard.feedmepackages.FmpConfig;
 import dev.scathiard.feedmepackages.compat.maid.*;
+import dev.scathiard.feedmepackages.compat.maid.phantom.PhantomMaidCompat;
+import dev.scathiard.feedmepackages.compat.maid.phantom.v102.MaidPhantomTasks;
+import dev.scathiard.feedmepackages.network.CompatibilityStatus;
 import dev.scathiard.feedmepackages.item.ItemVariantKey;
 import dev.scathiard.feedmepackages.logistics.*;
 import dev.scathiard.feedmepackages.registry.FmpRegistries;
@@ -94,6 +97,11 @@ public final class MaidTests {
             tests.add(test("paper_swapped_in_flight", h -> flight(h, false, true)));
         }
         if (ModList.get().isLoaded("createphantom")) {
+            int start = tests.size();
+            if (PhantomMaidCompat.modern104()) {
+                tests.add(test("phantom_wildcard_port", MaidTests::phantomWildcard));
+                tests.add(test("phantom_rejected_duplicate", MaidTests::phantomDuplicate));
+            }
             tests.add(test("phantom_return_inventory_priority", h -> carrierInventoryPriority(h, false)));
             // End-to-end maid compatibility: a real native courier delivering into a real maid's cache.
             tests.add(test("phantom_delivery_to_maid", MaidTests::phantomDeliveryToMaid));
@@ -113,6 +121,7 @@ public final class MaidTests {
             tests.add(test("phantom_port_post_admission_failure", h -> phantomPortFault(h, true)));
             if (!dev.scathiard.feedmepackages.compat.maid.phantom.PhantomMaidCompat.classic())
                 tests.add(test("phantom_belt_post_admission_failure", MaidTests::phantomBeltFault));
+            FeedMePackages.LOGGER.info("FMP_MAID_PHANTOM_TESTS SELECTED count={}", tests.size() - start);
         }
         if (ModList.get().isLoaded("create_mobile_packages")) {
             tests.add(test("bee_return_inventory_priority", h -> carrierInventoryPriority(h, true)));
@@ -1073,11 +1082,15 @@ public final class MaidTests {
         throw new IllegalStateException("FMP test: task factory failed before admission");
     }
 
-    private static List<?> livePhantomTasks() throws ReflectiveOperationException {
+    private static Object phantomSavedData() throws ReflectiveOperationException {
         var manager = Class.forName("com.yision.phantom.logistics.courier.AirCourierTaskManager");
         var field = manager.getDeclaredField("savedData"); field.setAccessible(true);
-        Object data = field.get(null);
-        return (List<?>) data.getClass().getMethod("getTasks").invoke(data);
+        return field.get(null);
+    }
+
+    private static Collection<?> livePhantomTasks() throws ReflectiveOperationException {
+        var data = phantomSavedData();
+        return (Collection<?>) data.getClass().getMethod("getTasks").invoke(data);
     }
 
     private static Fixture sourceReturnFixture(GameTestHelper h) {
@@ -1097,19 +1110,32 @@ public final class MaidTests {
         var f=sourceReturnFixture(h);
         boolean modern=dev.scathiard.feedmepackages.compat.maid.phantom.PhantomMaidCompat.modern();
         boolean classic=dev.scathiard.feedmepackages.compat.maid.phantom.PhantomMaidCompat.classic();
-        var gate=classic ? dev.scathiard.feedmepackages.mixin.MixinTransportShapes.class.getDeclaredField("phantom100FlightReady") : modern ? dev.scathiard.feedmepackages.compat.maid.phantom.v103.Phantom103Flight.class.getDeclaredField("enabled")
+        boolean v104 = PhantomMaidCompat.modern104();
+        var gate=v104 ? dev.scathiard.feedmepackages.mixin.MixinTransportShapes.class.getDeclaredField("phantom104FlightReady")
+                : classic ? dev.scathiard.feedmepackages.mixin.MixinTransportShapes.class.getDeclaredField("phantom100FlightReady") : modern ? dev.scathiard.feedmepackages.compat.maid.phantom.v103.Phantom103Flight.class.getDeclaredField("enabled")
                 : dev.scathiard.feedmepackages.compat.maid.phantom.v102.Phantom102Gate.class.getDeclaredField("verdict");gate.setAccessible(true);
         dev.scathiard.feedmepackages.compat.maid.phantom.PhantomMaidCompat.enabled();Object prior=gate.get(null);
         int before=livePhantomTasks().size();
         try {
-            gate.set(null,modern || classic ? Boolean.FALSE : "disabled reason=test-shape-mismatch");ReturnService.check(MaidAccess.endpoint(f.maid()));
+            gate.set(null,v104 || modern || classic ? Boolean.FALSE : "disabled reason=test-shape-mismatch");ReturnService.check(MaidAccess.endpoint(f.maid()));
             h.assertTrue(f.stock()==100&&f.ledger().returnEscrow(f.handle().cacheId())==null
                     &&livePhantomTasks().size()==before,"Source maid dispatched despite unavailable recovery capability");
             h.assertTrue(MaidCompatibility.inventory(f.maid()).getStackInSlot(0).getCount()==1,"Disabled route charged its carrier");
         } finally {gate.set(null,prior);}
         var box=handoverBox(f,new ItemStack(Items.STONE,36));
         PackageItem.addAddress(box,f.ledger().returnAddress(f.handle().cacheId()));
-        for(String member:modern ? List.of("phantom103FlightReady","phantom103PortReady","phantom103BeltReady")
+        if (v104) {
+            var receive = dev.scathiard.feedmepackages.mixin.MixinTransportShapes.class.getDeclaredField("phantom104ReceiveReady");
+            receive.setAccessible(true);
+            Object saved = receive.get(null);
+            try {
+                receive.set(null, false);
+                h.assertTrue(CompatibilityStatus.phantom() == CompatibilityStatus.State.API_MISMATCH,
+                        "Missing full-inventory handoff was advertised as ready");
+            } finally { receive.set(null, saved); }
+        }
+        for(String member:v104 ? List.of("phantom104FlightReady","phantom104PortReady","phantom104BeltReady")
+                : modern ? List.of("phantom103FlightReady","phantom103PortReady","phantom103BeltReady")
                 : classic ? List.of("phantom100FlightReady","phantom102PortReturnReady") : List.of("phantom102FlightReady","phantom102PortReturnReady")) {
             var field=dev.scathiard.feedmepackages.mixin.MixinTransportShapes.class.getDeclaredField(member);field.setAccessible(true);
             Object saved=field.get(null);
@@ -1146,10 +1172,16 @@ public final class MaidTests {
         h.assertTrue(phantomVisualFailures==1&&livePhantomTasks().size()==before+1,"Fault did not occur inside native task admission");
         h.assertTrue(sourcePresentAtAdmission,"Published task had no source maid identity at first external callback");
         var hold=f.ledger().returnEscrow(f.handle().cacheId());
-        h.assertTrue(hold!=null&&!hold.rejected(),"Uncertain admission refunded stock/carrier");
+        if (PhantomMaidCompat.modern104()) {
+            h.assertTrue(hold == null && f.stock() == 64 && MaidCompatibility.inventory(f.maid()).getStackInSlot(0).isEmpty(),
+                    "Proven map admission refunded stock or retained an uncertain reservation");
+        } else {
+            h.assertTrue(hold!=null&&!hold.rejected(),"Uncertain admission refunded stock/carrier");
+        }
         ReturnService.check(MaidAccess.endpoint(f.maid()));
         h.assertTrue(livePhantomTasks().size()==before+1&&f.ledger().returnEscrow(f.handle().cacheId())==hold,"Uncertain task was resent");
-        var task=livePhantomTasks().getLast();var type=task.getClass();
+        var task=livePhantomTasks().stream().filter(t -> MaidPhantomTasks.maidForReturn(t, h.getLevel().getServer()) == f.maid())
+                .findFirst().orElseThrow();var type=task.getClass();
         var tag=(CompoundTag)type.getMethod("save",net.minecraft.core.HolderLookup.Provider.class,CompoundTag.class).invoke(task,h.getLevel().registryAccess(),new CompoundTag());
         Object loaded=type.getMethod("load",net.minecraft.core.HolderLookup.Provider.class,CompoundTag.class).invoke(null,h.getLevel().registryAccess(),tag);
         h.assertTrue(dev.scathiard.feedmepackages.compat.maid.phantom.v102.MaidPhantomTasks.maidForReturn(loaded,h.getLevel().getServer())==f.maid(),"First possible save lost maid ownership");
@@ -1157,7 +1189,7 @@ public final class MaidTests {
     }
 
     private static void phantomPortFault(GameTestHelper h, boolean afterAdmission) throws ReflectiveOperationException {
-        if (dev.scathiard.feedmepackages.compat.maid.phantom.PhantomMaidCompat.modern()) {
+        if (PhantomMaidCompat.modern104() || PhantomMaidCompat.modern()) {
             phantomCarrierBeltFault(h,afterAdmission);return;
         }
         var f = setup(h, new ItemStack(Items.DIRT), 0);
@@ -1197,7 +1229,17 @@ public final class MaidTests {
         Class.forName("com.yision.phantom.logistics.courier.AirCourierBeltHooks");
         var live = livePhantomTasks(); int before = live.size(); boolean accepted;
         phantomVisualFailures = 0; failPhantomVisual = true;
-        try { accepted = dev.scathiard.feedmepackages.compat.maid.phantom.v102.MaidPhantomBeltLaunch.launchIfMaid(belt, transported); }
+        try {
+            if (PhantomMaidCompat.modern104()) {
+                var launch = Class.forName("com.yision.phantom.logistics.courier.AirCourierBeltHooks")
+                        .getDeclaredMethod("launchPackageCourier", com.simibubi.create.content.kinetics.belt.BeltBlockEntity.class,
+                                com.simibubi.create.content.kinetics.belt.transport.TransportedItemStack.class);
+                launch.setAccessible(true);
+                accepted = (boolean) launch.invoke(null, belt, transported);
+            } else {
+                accepted = dev.scathiard.feedmepackages.compat.maid.phantom.v102.MaidPhantomBeltLaunch.launchIfMaid(belt, transported);
+            }
+        }
         finally { failPhantomVisual = false; }
         h.assertTrue(phantomVisualFailures == 1 && live.size() == before + 1, "Belt fault did not occur after native admission");
         h.assertTrue(accepted, "A live belt flight was reported as rejected, so its source carrier could launch twice");
@@ -1213,7 +1255,7 @@ public final class MaidTests {
         var onBelt=new com.simibubi.create.content.kinetics.belt.transport.TransportedItemStack(carrier);onBelt.beltPosition=1;
         var belt=(com.simibubi.create.content.kinetics.belt.BeltBlockEntity)h.getBlockEntity(new BlockPos(4,1,3));
         var launch=Class.forName("com.yision.phantom.logistics.courier.AirCourierBeltHooks")
-                .getDeclaredMethod("launchReturningCarrierToPlayer",com.simibubi.create.content.kinetics.belt.BeltBlockEntity.class,
+                .getDeclaredMethod(PhantomMaidCompat.modern104() ? "launchReturningCarrier" : "launchReturningCarrierToPlayer",com.simibubi.create.content.kinetics.belt.BeltBlockEntity.class,
                         com.simibubi.create.content.kinetics.belt.transport.TransportedItemStack.class);launch.setAccessible(true);
         var id=dev.scathiard.feedmepackages.compat.maid.phantom.v102.MaidPhantomTasks.class.getDeclaredField("id");id.setAccessible(true);
         Object previous=id.get(null);int before=livePhantomTasks().size();boolean sent;
@@ -1248,6 +1290,28 @@ public final class MaidTests {
                 .invoke(nativeTask, h.getLevel().registryAccess(), new CompoundTag());
         h.assertTrue(!nativeTag.contains(dev.scathiard.feedmepackages.compat.maid.phantom.v102.PhantomMaidTaskState.KEY),
                 "An unmarked native task acquired maid ownership during save");
+        if (PhantomMaidCompat.modern104()) {
+            var load = type.getMethod("load", net.minecraft.core.HolderLookup.Provider.class, CompoundTag.class);
+            var resolve = type.getDeclaredMethod("resolveFlightTarget", net.minecraft.server.MinecraftServer.class);
+            resolve.setAccessible(true);
+            var server = h.getLevel().getServer();
+            var registry = h.getLevel().registryAccess();
+            PhantomCompatibilityTests.register(h, f.owner);
+            try {
+                var ordinary = load.invoke(null, registry, nativeTag);
+                h.assertTrue(resolve.invoke(ordinary, server) != null, "Ordinary native player target was intercepted");
+                var damaged = nativeTag.copy();
+                damaged.put(dev.scathiard.feedmepackages.compat.maid.phantom.v102.PhantomMaidTaskState.KEY, new CompoundTag());
+                var malformed = load.invoke(null, registry, damaged);
+                h.assertTrue(resolve.invoke(malformed, server) == null, "Empty maid marker fell through to an online player");
+                var savedAgain = type.getMethod("save", net.minecraft.core.HolderLookup.Provider.class, CompoundTag.class)
+                        .invoke(malformed, registry, new CompoundTag());
+                h.assertTrue(resolve.invoke(load.invoke(null, registry, savedAgain), server) == null,
+                        "A second save/load silently converted damaged maid mail into native mail");
+            } finally {
+                PhantomCompatibilityTests.unregister(h, f.owner);
+            }
+        }
         h.succeed();
     }
 
@@ -1279,7 +1343,7 @@ public final class MaidTests {
         // Replace the actual admitted task with its native save/load result before it starts flying.
         // Clearing the old object's metadata prevents an in-memory lookup from hiding persistence failures.
         try {
-            var live = (List<Object>) livePhantomTasks();
+            var live = (Collection<Object>) livePhantomTasks();
             Object task = live.stream().filter(t -> f.maid == dev.scathiard.feedmepackages.compat.maid.phantom.v102.MaidPhantomTasks
                     .maidForReturn(t, h.getLevel().getServer())).findFirst().orElseThrow();
             var type = task.getClass();
@@ -1290,7 +1354,17 @@ public final class MaidTests {
                     .invoke(null, h.getLevel().registryAccess(), tag);
             h.assertTrue(f.maid.getUUID().equals(dev.scathiard.feedmepackages.compat.maid.phantom.v102.MaidPhantomTasks.sourcePlayer(restored)),
                     "Task factory/save placed the HUD owner in the source identity field");
-            live.set(live.indexOf(task), restored);
+            if (live instanceof List<Object> list) {
+                list.set(list.indexOf(task), restored);
+            } else {
+                Object data = phantomSavedData();
+                var tasks = data.getClass().getDeclaredField("tasks");
+                tasks.setAccessible(true);
+                var map = (Map<UUID, Object>) tasks.get(data);
+                var id = (UUID) type.getMethod("id").invoke(task);
+                h.assertTrue(id.equals(type.getMethod("id").invoke(restored)) && map.replace(id, task, restored)
+                        && live.contains(restored) && !live.contains(task), "Reload did not replace the live UUID entry");
+            }
         } catch (ReflectiveOperationException failure) { throw new IllegalStateException("Native flight reload failed", failure); }
         h.startSequence().thenWaitUntil(() -> {
             int cargo = 0;
@@ -1328,6 +1402,54 @@ public final class MaidTests {
         h.startSequence().thenWaitUntil(()->h.assertTrue(maidItemCount(f.maid(),carrier)==1,"Carrier did not reach her inventory"))
                 .thenIdle(20).thenExecute(()->h.assertTrue(maidItemCount(f.maid(),carrier)==1&&f.owner().getInventory().countItem(carrier.getItem())==0,
                         "Native carrier duplicated or went to the owner")).thenSucceed();
+    }
+
+    /** The real wildcard port must load the sealed parcel, launch from its belt and get its own carrier back. */
+    private static void phantomWildcard(GameTestHelper h) throws ReflectiveOperationException {
+        var f = setup(h, new ItemStack(Items.DIRT), 0);
+        f.maid().setPos(h.absoluteVec(new Vec3(1, 1.2, 1)));
+        var port = PhantomCompatibilityTests.port(h, "*");
+        PhantomCompatibilityTests.returnRunway(h);
+        var carriers = (net.neoforged.neoforge.items.ItemStackHandler)
+                port.getClass().getMethod("getCarrierInventory").invoke(port);
+        var carrier = MaidPhantomTasks.nativeCarrier();
+        var box = parcel(f, 16);
+        var rules = Class.forName("com.yision.phantom.logistics.address.PhantomAddressRules")
+                .getMethod("matchesPackage", ItemStack.class, String.class);
+        var ordinary = PackageItem.containing(List.of(new ItemStack(Items.DIRT)));
+        PackageItem.addAddress(ordinary, "Local");
+        h.assertTrue(!(boolean) rules.invoke(null, box, "*") && (boolean) rules.invoke(null, ordinary, "*"),
+                "Wildcard address must exclude only reserved maid mail");
+        carriers.setStackInSlot(0, carrier.copy());
+        port.inventory.setStackInSlot(0, box);
+        h.startSequence().thenWaitUntil(() -> h.assertTrue(port.inventory.getStackInSlot(0).isEmpty()
+                        && carriers.getStackInSlot(0).isEmpty(), "Wildcard port did not launch"))
+                .thenExecute(() -> f.maid().setPos(f.maid().position().add(0, 0, 2)))
+                .thenWaitUntil(() -> h.assertTrue(f.stock() == 16 && count(carriers, carrier) == 1,
+                        "Maid parcel or original port carrier missing"))
+                .thenIdle(20).thenExecute(() -> h.assertTrue(f.stock() == 16 && count(carriers, carrier) == 1
+                        && maidItemCount(f.maid(), carrier) == 0 && f.owner().getInventory().countItem(carrier.getItem()) == 0,
+                        "Wildcard port lost or duplicated its returning carrier")).thenSucceed();
+    }
+
+    private static void phantomDuplicate(GameTestHelper h) throws ReflectiveOperationException {
+        var f = setup(h, new ItemStack(Items.DIRT), 0);
+        Object task = nativeMaidTask(h, f.owner(), parcel(f, 16), f.maid());
+        var type = task.getClass();
+        var server = h.getLevel().getServer();
+        var registry = h.getLevel().registryAccess();
+        var tag = (CompoundTag) type.getMethod("save", net.minecraft.core.HolderLookup.Provider.class, CompoundTag.class)
+                .invoke(task, registry, new CompoundTag());
+        var duplicate = type.getMethod("load", net.minecraft.core.HolderLookup.Provider.class, CompoundTag.class)
+                .invoke(null, registry, tag);
+        var live = livePhantomTasks();
+        int before = live.size();
+        var first = dev.scathiard.feedmepackages.compat.PhantomTaskSubmission.prepare(server, task);
+        var second = dev.scathiard.feedmepackages.compat.PhantomTaskSubmission.prepare(server, duplicate);
+        h.assertTrue(first.submit() && !second.submit() && live.size() == before + 1
+                && live.stream().anyMatch(t -> t == task) && live.stream().noneMatch(t -> t == duplicate),
+                "Rejected duplicate task was mistaken for a live admission");
+        h.succeedWhen(() -> h.assertTrue(f.stock() == 16, "Original task did not deliver exactly once"));
     }
 
     private static void phantomNativeSourcePort(GameTestHelper h) throws ReflectiveOperationException {
@@ -1368,7 +1490,7 @@ public final class MaidTests {
      * only through our own registry, and its carrier must end up in her inventory using the native item source.
      */
     private static void phantomReturnToMaid(GameTestHelper h) throws ReflectiveOperationException {
-        if (dev.scathiard.feedmepackages.compat.maid.phantom.PhantomMaidCompat.modern()) {
+        if (PhantomMaidCompat.modern104() || PhantomMaidCompat.modern()) {
             phantomModernCarrier(h);return;
         }
         if (!dev.scathiard.feedmepackages.compat.PhantomDispatch.ready()) return;
