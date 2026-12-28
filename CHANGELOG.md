@@ -8,6 +8,22 @@ gameplay milestone.
 本文件记录本项目的所有重要变更。格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，
 版本号沿用 `MAJOR.MINOR.PATCH`，其中 `MINOR` 对应一次玩法里程碑。
 
+## [0.3.3] - 2026-12-28
+
+### English
+
+#### Integrations & Fixes
+
+- Added compatibility with **Create: Phantom 1.0.4**, restoring phantom courier deliveries, automatic returns, and carrier return trips for both players and maids.
+- Fixed full-inventory player deliveries bypassing the cache and wildcard (`*`) Phantom Ports holding back maid-addressed packages in Create: Phantom 1.0.4.
+
+### 中文
+
+#### 联动与修复
+
+- 适配 **Create: Phantom 1.0.4**，恢复玩家与女仆的幻翼配送、主动退货与空载返航兼容。
+- 修复在 Create: Phantom 1.0.4 中玩家背包已满时包裹无法拆入缓存、以及幻翼港口地址设为 `*` 时女仆包裹无法发出的问题。
+
 ## [0.3.2] - 2026-12-12
 
 ### English
